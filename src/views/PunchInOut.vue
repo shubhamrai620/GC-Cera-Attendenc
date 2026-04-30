@@ -128,10 +128,41 @@
             <span>Attendance History (Last 7 Days)</span>
           </v-card-title>
           <v-divider></v-divider>
-          <v-card-text class="pa-6">
-            <div class="text-center py-12">
+          <v-card-text class="pa-0">
+            <div v-if="historyLoading" class="text-center py-8">
+              <v-progress-circular indeterminate color="primary"></v-progress-circular>
+            </div>
+            <v-list v-else-if="history.length > 0" lines="two" bg-color="transparent">
+              <v-list-item v-for="(item, index) in history" :key="index">
+                <template v-slot:prepend>
+                  <v-avatar :color="getStatusColor(item.Status)" size="40">
+                    <v-icon color="white">{{ getStatusIcon(item.Status) }}</v-icon>
+                  </v-avatar>
+                </template>
+                <v-list-item-title class="font-weight-bold mb-1">{{ item.Date }}</v-list-item-title>
+                <v-list-item-subtitle>
+                  <span v-if="item.PunchInTime" class="mr-3">
+                    <v-icon size="small" color="success" class="mr-1">mdi-login</v-icon>
+                    {{ item.PunchInTime }}
+                  </span>
+                  <span v-if="item.PunchOutTime">
+                    <v-icon size="small" color="error" class="mr-1">mdi-logout</v-icon>
+                    {{ item.PunchOutTime }}
+                  </span>
+                  <span v-if="!item.PunchInTime && !item.PunchOutTime" class="text-grey">
+                    No punch records
+                  </span>
+                </v-list-item-subtitle>
+                <template v-slot:append>
+                  <v-chip :color="getStatusColor(item.Status)" size="small" variant="tonal">
+                    {{ item.Status }}
+                  </v-chip>
+                </template>
+              </v-list-item>
+            </v-list>
+            <div v-else class="text-center py-12">
               <v-icon size="48" color="grey-lighten-1" class="mb-4">mdi-calendar-blank</v-icon>
-              <p class="text-grey">Historical data will appear here</p>
+              <p class="text-grey">No historical data available</p>
             </div>
           </v-card-text>
         </v-card>
@@ -155,6 +186,8 @@ export default {
   data() {
     return {
       loading: false,
+      historyLoading: false,
+      history: [],
       punchingIn: false,
       punchingOut: false,
       todayStatus: null,
@@ -179,6 +212,7 @@ export default {
   },
   mounted() {
     this.loadTodayStatus()
+    this.loadHistory()
     this.updateClock()
     this.clockInterval = setInterval(this.updateClock, 1000)
   },
@@ -186,6 +220,53 @@ export default {
     if (this.clockInterval) clearInterval(this.clockInterval)
   },
   methods: {
+    async loadHistory() {
+      this.historyLoading = true
+      try {
+        const now = new Date()
+        const result = await api.attendance.getMonthlyAttendance(now.getFullYear(), now.getMonth() + 1)
+        const allData = result.data || []
+
+        // Ensure we only include dates up to today, and take the latest 7 records.
+        const todayStr = now.toISOString().split('T')[0];
+
+        // Filter out future dates (lexicographical comparison works for YYYY-MM-DD strings)
+        // Note: if the API format varies, we rely on standard parsable dates
+        const pastData = allData.filter(d => {
+          const entryDate = new Date(d.date);
+          if (isNaN(entryDate.getTime())) return true; // if unparsable, include it to be safe
+          return entryDate <= now;
+        });
+
+        // The API returns earliest to latest, so we slice the last 7 of pastData and reverse
+        const recent = pastData.slice(-7).reverse()
+        this.history = recent
+      } catch (err) {
+        console.error('❌ [LOAD HISTORY] Error:', err);
+      } finally {
+        this.historyLoading = false
+      }
+    },
+    getStatusColor(status) {
+      const colors = {
+        'Present': 'success',
+        'Absent': 'error',
+        'Half Day': 'warning',
+        'Holiday': 'info',
+        'Leave': 'purple'
+      }
+      return colors[status] || 'grey'
+    },
+    getStatusIcon(status) {
+      const icons = {
+        'Present': 'mdi-check-circle',
+        'Absent': 'mdi-close-circle',
+        'Half Day': 'mdi-clock-half',
+        'Holiday': 'mdi-star',
+        'Leave': 'mdi-calendar-remove'
+      }
+      return icons[status] || 'mdi-help-circle'
+    },
     async loadTodayStatus() {
       console.log('🔄 [LOAD TODAY STATUS] Starting to load today status...');
       this.loading = true
