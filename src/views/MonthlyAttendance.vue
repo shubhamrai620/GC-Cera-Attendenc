@@ -131,7 +131,7 @@
         <v-card class="stat-card-small" elevation="0">
           <v-card-text class="pa-6 text-center">
             <div class="text-h6 font-weight-bold text-success mb-2">Present Days</div>
-            <div class="text-h4 font-weight-bold">18</div>
+            <div class="text-h4 font-weight-bold">{{ presentDays }}</div>
           </v-card-text>
         </v-card>
       </v-col>
@@ -139,7 +139,7 @@
         <v-card class="stat-card-small" elevation="0">
           <v-card-text class="pa-6 text-center">
             <div class="text-h6 font-weight-bold text-error mb-2">Absent Days</div>
-            <div class="text-h4 font-weight-bold">2</div>
+            <div class="text-h4 font-weight-bold">{{ absentDays }}</div>
           </v-card-text>
         </v-card>
       </v-col>
@@ -147,7 +147,7 @@
         <v-card class="stat-card-small" elevation="0">
           <v-card-text class="pa-6 text-center">
             <div class="text-h6 font-weight-bold text-warning mb-2">Half Days</div>
-            <div class="text-h4 font-weight-bold">1</div>
+            <div class="text-h4 font-weight-bold">{{ halfDays }}</div>
           </v-card-text>
         </v-card>
       </v-col>
@@ -155,7 +155,7 @@
         <v-card class="stat-card-small" elevation="0">
           <v-card-text class="pa-6 text-center">
             <div class="text-h6 font-weight-bold text-info mb-2">Total Hours</div>
-            <div class="text-h4 font-weight-bold">152h</div>
+            <div class="text-h4 font-weight-bold">{{ totalHours }}</div>
           </v-card-text>
         </v-card>
       </v-col>
@@ -175,6 +175,32 @@ import api from '../../api-utils'
 
 export default {
   name: 'MonthlyAttendance',
+  computed: {
+    presentDays() {
+      return this.attendanceData.filter(item => item.Status === 'Present').length
+    },
+    absentDays() {
+      return this.attendanceData.filter(item => item.Status === 'Absent').length
+    },
+    halfDays() {
+      return this.attendanceData.filter(item => item.Status === 'Half Day').length
+    },
+    totalHours() {
+      let total = 0;
+      this.attendanceData.forEach(item => {
+        if (item.WorkHours && item.WorkHours !== '—') {
+          const match = item.WorkHours.match(/(\d+)h/i);
+          if (match) {
+            total += parseInt(match[1], 10);
+          } else {
+             const num = parseFloat(item.WorkHours);
+             if (!isNaN(num)) total += Math.floor(num);
+          }
+        }
+      });
+      return total + 'h';
+    }
+  },
   data() {
     const currentYear = new Date().getFullYear()
     const currentMonth = new Date().getMonth() + 1
